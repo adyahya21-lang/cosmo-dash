@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cosmo Dash</title>
+<style>
+  :root{
+    --bg1:#0a0e2a; --bg2:#1a1050; --accent:#7cf7ff; --accent2:#ff6ec7; --gold:#ffd447;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color: transparent; touch-action:manipulation;}
+  html,body{
+    margin:0; padding:0; height:100%; width:100%;
+    background:radial-gradient(circle at 50% 20%, #241a5e, #05040f 70%);
+    font-family:'Segoe UI', system-ui, sans-serif; overflow:hidden; color:#fff;
+    display:flex; align-items:center; justify-content:center;
+    user-select:none; overscroll-behavior:none; touch-action:none;
+    position:fixed; inset:0;
+  }
+  #frame{
+    position:relative;
+    width:min(400px, 100vw, calc(100vh * 400 / 650));
+    height:min(650px, 100vh, calc(100vw * 650 / 400));
+    border-radius:22px; overflow:hidden;
+    box-shadow:0 0 0 6px #14102f, 0 0 40px rgba(124,247,255,0.25), 0 20px 60px rgba(0,0,0,0.6);
+    background:#000; touch-action:none; overscroll-behavior:none;
+  }
+  canvas{position:absolute; top:0; left:0; width:100%; height:100%; display:block; touch-action:none;}
+  .overlay{
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding:20px; gap:14px;
+  }
+  .hidden{display:none !important;}
+
+  /* ---- Loading ---- */
+  #loading{background:linear-gradient(180deg, var(--bg1), var(--bg2));}
+  .logo-big{font-size:44px; font-weight:900; letter-spacing:2px;
+    background:linear-gradient(90deg, var(--accent), var(--accent2), var(--gold));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow:0 0 30px rgba(124,247,255,0.4);
+    animation: floaty 2s ease-in-out infinite;
+  }
+  .tagline{font-size:13px; opacity:0.8; letter-spacing:1px; margin-top:-6px;}
+  .loadbar-track{width:220px; height:10px; border-radius:6px; background:rgba(255,255,255,0.15); overflow:hidden; margin-top:10px;}
+  .loadbar-fill{height:100%; width:0%; background:linear-gradient(90deg, var(--accent), var(--accent2)); border-radius:6px; transition:width 0.1s linear;}
+  .loadtxt{font-size:12px; opacity:0.7;}
+  @keyframes floaty{0%,100%{transform:translateY(0);}50%{transform:translateY(-8px);}}
+
+  /* ---- Menu / Banner ---- */
+  #menu{background:linear-gradient(180deg, #1a1050, #05040f);}
+  .banner{
+    font-size:38px; font-weight:900; letter-spacing:1px;
+    background:linear-gradient(90deg, var(--gold), var(--accent2), var(--accent));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.05);}}
+  .subtag{font-size:12px; opacity:0.75; margin-top:-10px; letter-spacing:0.5px;}
+  #shipPreview{width:90px; height:90px; margin:4px 0; animation: floaty 2.4s ease-in-out infinite;}
+  .stats-row{display:flex; gap:18px; font-size:13px; margin-top:2px;}
+  .stat-pill{background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); padding:6px 14px; border-radius:20px;}
+  .btn{
+    font-family:inherit; font-weight:800; font-size:16px; letter-spacing:1px;
+    padding:14px 38px; border-radius:30px; border:none; cursor:pointer;
+    color:#0a0e2a; background:linear-gradient(90deg, var(--accent), #8ffbff);
+    box-shadow:0 6px 0 #0a8f99, 0 8px 18px rgba(0,0,0,0.4);
+    transition:transform 0.08s ease;
+  }
+  .btn:active{transform:translateY(4px); box-shadow:0 2px 0 #0a8f99;}
+  .btn.secondary{background:linear-gradient(90deg, var(--accent2), #ffb0e6); box-shadow:0 6px 0 #a53c85, 0 8px 18px rgba(0,0,0,0.4);}
+  .btn.secondary:active{box-shadow:0 2px 0 #a53c85;}
+  .btn.small{padding:9px 20px; font-size:12px;}
+  .row{display:flex; gap:12px;}
+  #muteBtn{
+    position:absolute; top:14px; right:14px; width:36px; height:36px; border-radius:50%;
+    background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2);
+    color:#fff; font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center;
+    z-index:30;
+  }
+  #backBtn{
+    position:absolute; top:14px; left:14px; z-index:30;
+    display:flex; align-items:center; gap:6px;
+    padding:9px 16px 9px 12px; border-radius:20px; cursor:pointer;
+    background:rgba(255,110,199,0.18); border:1.5px solid var(--accent2);
+    color:#fff; font-size:13px; font-weight:800; letter-spacing:0.5px;
+    box-shadow:0 4px 14px rgba(0,0,0,0.35);
+  }
+  #backBtn:active{transform:scale(0.95);}
+
+  /* ---- Shop ---- */
+  #shop{background:linear-gradient(180deg, #150c3d, #05040f); justify-content:flex-start; padding-top:60px;}
+  .shop-title{font-size:22px; font-weight:900; color:var(--gold); letter-spacing:1px;}
+  #shopCoins{font-size:13px; opacity:0.85; margin-top:-8px;}
+  #skinGrid{
+    display:grid; grid-template-columns:1fr 1fr; gap:12px; width:100%; max-width:320px;
+    overflow-y:auto; max-height:420px; padding:6px;
+  }
+  .skin-card{
+    position:relative; overflow:hidden;
+    background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); border-radius:14px;
+    padding:10px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:4px;
+    height:150px;
+  }
+  .skin-card .skin-bg{
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-56%);
+    width:130px; height:130px; opacity:0.4; pointer-events:none;
+  }
+  .skin-card .skin-fade{
+    position:absolute; inset:0; background:linear-gradient(180deg, transparent 30%, rgba(10,8,30,0.85) 82%);
+    pointer-events:none;
+  }
+  .skin-card > *{position:relative; z-index:1;}
+  .skin-name{font-size:12px; font-weight:800; text-shadow:0 2px 6px rgba(0,0,0,0.6);}
+  .skin-price{font-size:11px; opacity:0.85;}
+
+  /* ---- HUD in game ---- */
+  #hud{position:absolute; top:16px; left:0; right:0; display:flex; justify-content:center; pointer-events:none;}
+  #scoreLive{font-size:34px; font-weight:900; text-shadow:0 3px 8px rgba(0,0,0,0.6);}
+  #themeBanner{
+    position:absolute; top:70px; left:50%; transform:translateX(-50%);
+    background:rgba(0,0,0,0.55); padding:8px 18px; border-radius:20px; font-size:13px; font-weight:700;
+    letter-spacing:0.5px; opacity:0; transition:opacity 0.4s ease; pointer-events:none; white-space:nowrap;
+  }
+  #coinHud{position:absolute; top:16px; right:16px; font-size:13px; background:rgba(0,0,0,0.4); padding:6px 12px; border-radius:16px;}
+
+  /* ---- Game Over ---- */
+  #gameover{background:rgba(5,4,15,0.88);}
+  .go-title{font-size:28px; font-weight:900; color:var(--accent2);}
+  .go-stats{background:rgba(255,255,255,0.07); border-radius:14px; padding:14px 26px; font-size:14px; line-height:1.9;}
+  .go-stats b{color:var(--gold);}
+  #startHint{font-size:12px; opacity:0.7; margin-top:6px;}
+  #newBest{
+    font-size:13px; font-weight:900; color:var(--gold); letter-spacing:0.5px;
+    text-shadow:0 0 12px rgba(255,212,71,0.7); animation: pulse 1s ease-in-out infinite;
+  }
+  #vignette{
+    position:absolute; inset:0; pointer-events:none; z-index:5;
+    box-shadow: inset 0 0 90px rgba(0,0,0,0.55);
+  }
+
+  /* ---- Bannière cliquable (écran d'accueil) ---- */
+  #coverSplash{
+    position:absolute; inset:0; z-index:50; cursor:pointer;
+    background-image:url('cosmo-dash-poki-thumbnail-1024x1024.png');
+    background-size:cover; background-position:center;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #coverSplash::after{
+    content:''; position:absolute; inset:0;
+    background:linear-gradient(180deg, rgba(5,4,15,0.15) 0%, rgba(5,4,15,0.55) 100%);
+  }
+  .cover-play{
+    position:relative; z-index:1;
+    width:84px; height:84px; border-radius:50%;
+    background:linear-gradient(90deg, var(--accent), #8ffbff);
+    box-shadow:0 0 0 8px rgba(255,255,255,0.15), 0 10px 30px rgba(0,0,0,0.5);
+    display:flex; align-items:center; justify-content:center;
+    font-size:30px; color:#0a0e2a; padding-left:6px;
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+</style>
+</head>
+<body>
+<div id="frame">
+  <canvas id="game" width="400" height="650"></canvas>
+  <div id="vignette"></div>
+
+  <!-- BANNIERE / ECRAN D'ACCUEIL CLIQUABLE -->
+  <div id="coverSplash">
+    <div class="cover-play">▶</div>
+  </div>
+
+  <div id="hud" class="hidden">
+    <div id="scoreLive">0</div>
+  </div>
+  <div id="themeBanner"></div>
+  <div id="coinHud" class="hidden">🪙 <span id="coinLiveVal">0</span></div>
+
+  <!-- LOADING -->
+  <div id="loading" class="overlay">
+    <div class="logo-big">COSMO DASH</div>
+    <div class="tagline">Survivras-tu dans l'espace ?</div>
+    <div class="loadbar-track"><div class="loadbar-fill" id="loadFill"></div></div>
+    <div class="loadtxt" id="loadTxt">Chargement... 0%</div>
+  </div>
+
+  <!-- MENU -->
+  <div id="menu" class="overlay hidden">
+    <button id="muteBtn">🔊</button>
+    <div class="banner">COSMO DASH</div>
+    <div class="subtag">Pilote ton OVNI le plus loin possible !</div>
+    <canvas id="shipPreview"></canvas>
+    <div class="stats-row">
+      <div class="stat-pill">🏆 Record: <span id="bestVal">0</span></div>
+      <div class="stat-pill">🪙 <span id="coinVal">0</span></div>
+    </div>
+    <button class="btn" id="playBtn">▶ JOUER</button>
+    <button class="btn secondary" id="shopBtn">🛒 BOUTIQUE</button>
+  </div>
+
+  <!-- SHOP -->
+  <div id="shop" class="overlay hidden">
+    <button id="backBtn">← Retour</button>
+    <div class="shop-title">🛒 BOUTIQUE</div>
+    <div id="shopCoins">🪙 <span id="shopCoinVal">0</span> pièces</div>
+    <div id="skinGrid"></div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div id="gameover" class="overlay hidden">
+    <div class="go-title">💥 CRASH !</div>
+    <div id="newBest" class="hidden">🏆 NOUVEAU RECORD !</div>
+    <div class="go-stats">
+      Score : <b id="goScore">0</b><br>
+      Meilleur score : <b id="goBest">0</b><br>
+      Pièces gagnées : <b id="goCoins">0</b>
+    </div>
+    <div class="row">
+      <button class="btn" id="retryBtn">🔄 REJOUER</button>
+      <button class="btn secondary" id="menuBtn">🏠 MENU</button>
+    </div>
+    <div id="startHint">Astuce : va dans la boutique pour débloquer de nouveaux vaisseaux !</div>
+  </div>
+</div>
+
+<script>
+/* ===================== AUDIO ENGINE (synthétisé, sans fichiers) ===================== */
+let actx = null;
+let muted = false;
+function ensureAudio(){ if(!actx){ actx = new (window.AudioContext||window.webkitAudioContext)(); } if(actx.state==='suspended') actx.resume(); }
+
+function tone(freq, dur, type='sine', vol=0.2, delay=0, slideTo=null){
+  if(muted || !actx) return;
+  const t0 = actx.currentTime + delay;
+  const osc = actx.createOscillator();
+  const gain = actx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  if(slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0+dur);
+  gain.gain.setValueAtTime(vol, t0);
+  gain.gain.exponentialRampToValueAtTime(0.001, t0+dur);
+  osc.connect(gain); gain.connect(actx.destination);
+  osc.start(t0); osc.stop(t0+dur+0.02);
+}
+
+function sfxFlap(){ tone(520, 0.09, 'square', 0.12, 0, 780); }
+function sfxScore(){ tone(880, 0.12, 'triangle', 0.18); tone(1180, 0.14, 'triangle', 0.14, 0.06); }
+function sfxCoin(){ tone(1400, 0.08, 'square', 0.15); tone(1800, 0.09, 'square', 0.12, 0.05); }
+function sfxCrash(){ tone(160, 0.35, 'sawtooth', 0.2, 0, 40); tone(80,0.4,'square',0.15,0.05); }
+function sfxTheme(){ tone(660,0.15,'sine',0.15); tone(880,0.15,'sine',0.15,0.12); tone(1100,0.2,'sine',0.15,0.24); }
+function sfxClick(){ tone(400, 0.05, 'square', 0.1); }
+function sfxBuy(){ tone(700,0.1,'triangle',0.15); tone(1000,0.12,'triangle',0.15,0.08); tone(1300,0.14,'triangle',0.15,0.16); }
+function sfxDeny(){ tone(200,0.15,'square',0.15); }
+
+/* Musique de fond : 5 ambiances, une par sphère/environnement.
+   La mélodie change en même temps que la sphère (thème visuel) — synchronisées. */
+const MUSIC_MOODS = [
+  { name:'Espace',  notes:[261.6,329.6,392,440,523.3,440,392,329.6], tempo:480, wave:'sine',     dur:0.55, vol:0.045 }, // planant, éthéré
+  { name:'Mer',     notes:[293.7,349.2,392,440,392,349.2,293.7,246.9], tempo:360, wave:'triangle', dur:0.4, vol:0.05 },  // ondulant, fluide
+  { name:'Jungle',  notes:[196,233.1,196,293.7,196,233.1,349.2,293.7], tempo:230, wave:'square',   dur:0.18, vol:0.05 }, // rythme tribal rapide
+  { name:'Désert',  notes:[220,261.6,311.1,349.2,415.3,349.2,311.1,261.6], tempo:340, wave:'triangle', dur:0.34, vol:0.045 }, // gamme exotique
+  { name:'Volcan',  notes:[146.8,174.6,196,220,246.9,220,196,174.6], tempo:200, wave:'sawtooth', dur:0.2, vol:0.04 },  // intense, martelé
+];
+let moodIdx = 0;
+let noteIdx = 0;
+let noteTimer = null;
+
+function playMoodStep(){
+  if(muted || !actx) return;
+  const mood = MUSIC_MOODS[moodIdx % MUSIC_MOODS.length];
+  const f = mood.notes[noteIdx % mood.notes.length];
+  tone(f, mood.dur, mood.wave, mood.vol);
+  tone(f/2, mood.dur, 'sine', mood.vol*0.55);
+  noteIdx++;
+}
+
+function scheduleMood(){
+  clearInterval(noteTimer);
+  const mood = MUSIC_MOODS[moodIdx % MUSIC_MOODS.length];
+  noteIdx = 0;
+  noteTimer = setInterval(playMoodStep, mood.tempo);
+}
+
+/* Change l'ambiance musicale pour qu'elle corresponde à la sphère donnée */
+function setMusicTheme(idx){
+  moodIdx = idx;
+  if(!muted) scheduleMood();
+}
+
+function startMusic(){
+  scheduleMood();
+}
+function stopMusic(){
+  clearInterval(noteTimer); noteTimer=null;
+}
+
+/* Petits jingles distincts par sphère, joués au moment du changement */
+function sfxThemeSpace(){ tone(660,0.18,'sine',0.15); tone(880,0.18,'sine',0.15,0.1); tone(1320,0.22,'sine',0.12,0.2); }
+function sfxThemeMer(){ tone(440,0.2,'triangle',0.15); tone(587.3,0.2,'triangle',0.15,0.1,880); }
+function sfxThemeJungle(){ tone(392,0.1,'square',0.15); tone(523.3,0.1,'square',0.15,0.08); tone(659.3,0.14,'square',0.15,0.16); }
+function sfxThemeDesert(){ tone(349.2,0.16,'triangle',0.14); tone(523.3,0.16,'triangle',0.14,0.09); tone(415.3,0.2,'triangle',0.12,0.18); }
+function sfxThemeVolcan(){ tone(120,0.3,'sawtooth',0.18,0,60); tone(220,0.16,'square',0.14,0.1); }
+const THEME_SFX = [sfxThemeSpace, sfxThemeMer, sfxThemeJungle, sfxThemeDesert, sfxThemeVolcan];
+function playThemeSfx(idx){ const fn = THEME_SFX[idx % THEME_SFX.length]; if(fn) fn(); }
+
+/* ===================== ETAT DU JEU (persisté via localStorage quand disponible) ===================== */
+let coins = 0;
+let best = 0;
+let unlocked = {default:true};
+let currentSkin = 'default';
+
+const SAVE_KEY = 'cosmoDashSave_v1';
+function saveProgress(){
+  try{
+    localStorage.setItem(SAVE_KEY, JSON.stringify({best, coins, unlocked, currentSkin}));
+  }catch(e){ /* stockage indisponible (ex: iframe sandboxée) - on continue sans sauvegarder */ }
+}
+function loadProgress(){
+  try{
+    const raw = localStorage.getItem(SAVE_KEY);
+    if(!raw) return;
+    const d = JSON.parse(raw);
+    if(typeof d.best === 'number') best = d.best;
+    if(typeof d.coins === 'number') coins = d.coins;
+    if(d.unlocked && typeof d.unlocked === 'object') unlocked = Object.assign({default:true}, d.unlocked);
+    if(typeof d.currentSkin === 'string') currentSkin = d.currentSkin;
+  }catch(e){ /* stockage indisponible ou données corrompues - on repart de zéro */ }
+}
+loadProgress();
+
+const SKINS = [
+  {id:'default', name:'Cosmo Bleu', price:0, colors:['#4fd6ff','#1a7fbf']},
+  {id:'rouge', name:'Cosmo Rouge', price:150, colors:['#ff6b6b','#a52a2a']},
+  {id:'vert', name:'Cosmo Vert', price:250, colors:['#7dff8f','#1f8f3a']},
+  {id:'violet', name:'Cosmo Violet', price:350, colors:['#c58bff','#6a1fbf']},
+  {id:'or', name:'Cosmo Doré', price:600, colors:['#ffe066','#bf8a1f']},
+  {id:'arc', name:'Cosmo Arc-en-ciel', price:1000, colors:['#ff6ec7','#7cf7ff']},
+];
+
+/* ===================== THEMES (5 sphères/environnements, en boucle) ===================== */
+const THEMES = [
+  {name:'Espace', sky:['#1a1050','#05040f'], ground:'#241a4a', obstacle:'#8f6bff', obstacleDark:'#5a3fbf', particle:'#ffffff'},
+  {name:'Mer',    sky:['#063a5e','#012538'], ground:'#0a4a63', obstacle:'#ff9a4f', obstacleDark:'#bf6a1f', particle:'#8fdcff'},
+  {name:'Jungle', sky:['#0d3d1f','#04220f'], ground:'#1f5c33', obstacle:'#8a5a3a', obstacleDark:'#5c3a20', particle:'#bfff9e'},
+  {name:'Désert', sky:['#8a5a2e','#3d2611'], ground:'#c78a3d', obstacle:'#7a5a2e', obstacleDark:'#4d3a1c', particle:'#ffe6a3'},
+  {name:'Volcan', sky:['#5c0e0e','#1a0303'], ground:'#3a1010', obstacle:'#5c5c5c', obstacleDark:'#2e2e2e', particle:'#ff8a3d'},
+];
+
+/* ===================== CANVAS SETUP ===================== */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+const previewCanvas = document.getElementById('shipPreview');
+const pctx = previewCanvas.getContext('2d');
+previewCanvas.width = 90; previewCanvas.height = 90;
+
+function drawShip(c, x, y, r, skinId, wobble=0){
+  const skin = SKINS.find(s=>s.id===skinId) || SKINS[0];
+  c.save();
+  c.translate(x,y);
+  c.rotate(wobble*0.15);
+  // glow
+  const grad = c.createRadialGradient(0,0,r*0.2,0,0,r*1.8);
+  grad.addColorStop(0, skin.colors[0]+'aa');
+  grad.addColorStop(1, 'transparent');
+  c.fillStyle = grad;
+  c.beginPath(); c.arc(0,0,r*1.8,0,Math.PI*2); c.fill();
+  // body (soucoupe)
+  const bodyGrad = c.createLinearGradient(-r,-r*0.4,r,r*0.6);
+  bodyGrad.addColorStop(0, skin.colors[0]);
+  bodyGrad.addColorStop(1, skin.colors[1]);
+  c.fillStyle = bodyGrad;
+  c.beginPath();
+  c.ellipse(0, r*0.15, r*1.05, r*0.6, 0, 0, Math.PI*2);
+  c.fill();
+  // dome
+  c.fillStyle = 'rgba(255,255,255,0.85)';
+  c.beginPath();
+  c.ellipse(0, -r*0.15, r*0.55, r*0.5, 0, Math.PI, 0);
+  c.fill();
+  c.fillStyle = skin.colors[1];
+  c.globalAlpha = 0.5;
+  c.beginPath();
+  c.ellipse(0, -r*0.15, r*0.55, r*0.5, 0, Math.PI, 0);
+  c.fill();
+  c.globalAlpha = 1;
+  // lights
+  for(let i=-1;i<=1;i++){
+    c.fillStyle = i===0? '#fff' : skin.colors[0];
+    c.beginPath();
+    c.arc(i*r*0.6, r*0.35, r*0.09, 0, Math.PI*2);
+    c.fill();
+  }
+  c.restore();
+}
+
+function renderPreview(){
+  pctx.clearRect(0,0,90,90);
+  drawShip(pctx, 45, 45, 26, currentSkin, 0);
+}
+
+/* ===================== GAME VARIABLES ===================== */
+let state = 'loading'; // loading, menu, shop, playing, gameover
+let ship, pipes, bonusCoins, particles, fx, score, coinsThisRun, speed, gapSize, frame, themeIdx, flashTimer;
+let spawnTimer = 0, groundScroll = 0, shakeMag = 0, lastTs = null;
+let animId = null;
+
+function resetGame(){
+  ship = {x: 90, y: H/2, vy:0, r:18, rot:0};
+  pipes = [];
+  bonusCoins = [];
+  particles = [];
+  fx = [];
+  score = 0;
+  coinsThisRun = 0;
+  speed = 3;
+  gapSize = 165;
+  frame = 0;
+  themeIdx = 0;
+  flashTimer = 0;
+  spawnTimer = 0;
+  groundScroll = 0;
+  shakeMag = 0;
+  lastTs = null;
+  for(let i=0;i<40;i++){
+    particles.push({x:Math.random()*W, y:Math.random()*H, r:Math.random()*2+0.5, s:Math.random()*0.5+0.2});
+  }
+}
+
+/* ===================== EFFETS DE PARTICULES (flash, propulsion, pièces, explosion) ===================== */
+function spawnFx(x, y, count, color, opts={}){
+  const speedBase = opts.speed || 2, speedVar = opts.speedVar || 2;
+  const rBase = opts.r || 3, lifeBase = opts.life || 24;
+  for(let i=0;i<count;i++){
+    const ang = Math.random()*Math.PI*2;
+    const spd = speedBase + Math.random()*speedVar;
+    fx.push({
+      x, y,
+      vx: Math.cos(ang)*spd, vy: Math.sin(ang)*spd,
+      r: rBase + Math.random()*2,
+      life: 0, maxLife: lifeBase + Math.random()*10,
+      color
+    });
+  }
+}
+function spawnThrust(){
+  for(let i=0;i<5;i++){
+    fx.push({
+      x: ship.x + (Math.random()-0.5)*10,
+      y: ship.y + ship.r*0.5,
+      vx: (Math.random()-0.5)*1.6,
+      vy: 2 + Math.random()*2,
+      r: 2 + Math.random()*2,
+      life: 0, maxLife: 16 + Math.random()*8,
+      color: Math.random()<0.5 ? '#7cf7ff' : '#ffd447'
+    });
+  }
+}
+function updateFx(ts){
+  fx.forEach(p=>{
+    p.x += p.vx*ts; p.y += p.vy*ts;
+    p.vx *= 0.96; p.vy *= 0.96;
+    p.life += ts;
+  });
+  fx = fx.filter(p=>p.life < p.maxLife);
+}
+function drawFx(){
+  fx.forEach(p=>{
+    const t = 1 - p.life/p.maxLife;
+    if(t<=0) return;
+    ctx.globalAlpha = t;
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(0.1, p.r*t), 0, Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 1;
+  });
+}
+
+function currentTheme(){ return THEMES[themeIdx % THEMES.length]; }
+
+function spawnPipe(){
+  const gap = Math.max(115, gapSize);
+  const margin = 60;
+  const topH = margin + Math.random()*(H-260-margin*2);
+  pipes.push({x: W+40, w:56, topH: topH, gapY: topH+gap, passed:false, coinGiven:false});
+}
+
+/* ===================== DRAWING ===================== */
+function updateAmbientParticles(ts){
+  particles.forEach(p=>{
+    p.y += p.s*0.3*ts;
+    p.x -= speed*0.15*ts;
+    if(p.x < -5) p.x = W+5;
+    if(p.y > H) p.y = 0;
+  });
+}
+
+function drawBackground(){
+  const th = currentTheme();
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0, th.sky[0]);
+  g.addColorStop(1, th.sky[1]);
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,W,H);
+
+  // particules ambiance (position mise à jour dans update(), ici on ne fait que dessiner)
+  ctx.fillStyle = th.particle;
+  particles.forEach(p=>{
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 1;
+  });
+}
+
+function drawGround(){
+  const th = currentTheme();
+  ctx.fillStyle = th.ground;
+  ctx.fillRect(0, H-40, W, 40);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  const off = groundScroll % 20;
+  for(let i=0;i<W/20+2;i++){
+    ctx.fillRect(i*20 - off, H-40, 10, 6);
+  }
+}
+
+function drawPipe(p){
+  const th = currentTheme();
+  ctx.fillStyle = th.obstacle;
+  // top
+  ctx.fillRect(p.x, 0, p.w, p.topH);
+  ctx.fillStyle = th.obstacleDark;
+  ctx.fillRect(p.x, p.topH-14, p.w, 14);
+  // bottom
+  ctx.fillStyle = th.obstacle;
+  ctx.fillRect(p.x, p.gapY, p.w, H-40-p.gapY);
+  ctx.fillStyle = th.obstacleDark;
+  ctx.fillRect(p.x, p.gapY, p.w, 14);
+}
+
+function drawBonusCoin(c){
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.fillStyle = '#ffd447';
+  ctx.beginPath(); ctx.arc(0,0,10,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#bf8a1f';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('$', 0, 1);
+  ctx.restore();
+}
+
+/* ===================== UPDATE / LOOP =====================
+   dt = millisecondes écoulées depuis la frame précédente.
+   ts = "time scale" = dt/16.667, normalise la physique à ~60fps
+   quel que soit le taux de rafraîchissement de l'écran (60/90/120Hz),
+   pour un comportement identique sur tous les appareils. */
+function update(dt){
+  frame++;
+  const ts = dt/16.6667;
+
+  ship.vy += 0.5*ts;
+  ship.y += ship.vy*ts;
+  ship.rot = Math.max(-0.5, Math.min(1.1, ship.vy*0.06));
+
+  if(frame % 4 === 0){
+    fx.push({
+      x: ship.x - ship.r*0.6 + (Math.random()-0.5)*4,
+      y: ship.y + ship.r*0.3,
+      vx: -1 - Math.random(), vy: (Math.random()-0.5)*0.6,
+      r: 1.5 + Math.random()*1.5, life:0, maxLife: 18,
+      color: 'rgba(124,247,255,0.55)'
+    });
+  }
+
+  spawnTimer += dt;
+  const spawnIntervalMs = Math.max(70, 100 - Math.floor(score/2)) * (1000/60);
+  if(spawnTimer >= spawnIntervalMs){
+    spawnTimer -= spawnIntervalMs;
+    spawnPipe();
+  }
+
+  pipes.forEach(p=>{
+    p.x -= speed*ts;
+    if(!p.coinGiven && Math.random()<0.02*ts && p.x < W-100 && p.x > 100){
+      bonusCoins.push({x:p.x+p.w/2, y:(p.topH+p.gapY)/2});
+      p.coinGiven = true;
+    }
+    if(!p.passed && p.x + p.w < ship.x - ship.r){
+      p.passed = true;
+      score++;
+      coinsThisRun += 1;
+      sfxScore();
+      document.getElementById('scoreLive').textContent = score;
+      document.getElementById('coinLiveVal').textContent = coinsThisRun;
+      if(score % 10 === 0){
+        themeIdx++;
+        gapSize -= 3;
+        speed = Math.min(6.2, speed + 0.18);
+        showThemeFlash();
+        const idx = themeIdx % THEMES.length;
+        playThemeSfx(idx);
+        setMusicTheme(idx);
+      }
+    }
+  });
+  pipes = pipes.filter(p=>p.x > -80);
+  groundScroll += speed*ts*0.5;
+
+  bonusCoins.forEach(c=>{ c.x -= speed*ts; });
+  bonusCoins = bonusCoins.filter(c=>{
+    const dx = c.x-ship.x, dy=c.y-ship.y;
+    if(Math.sqrt(dx*dx+dy*dy) < ship.r+10){
+      coinsThisRun += 5;
+      document.getElementById('coinLiveVal').textContent = coinsThisRun;
+      sfxCoin();
+      spawnFx(c.x, c.y, 8, '#ffd447', {speed:2, speedVar:2, life:16, r:2});
+      return false;
+    }
+    return c.x > -20;
+  });
+
+  updateAmbientParticles(ts);
+  updateFx(ts);
+
+  // collisions
+  if(ship.y + ship.r > H-40 || ship.y - ship.r < 0){
+    ship.y = Math.max(ship.r, Math.min(H-40-ship.r, ship.y));
+    endGame();
+    return;
+  }
+  for(const p of pipes){
+    if(ship.x + ship.r > p.x && ship.x - ship.r < p.x + p.w){
+      if(ship.y - ship.r < p.topH || ship.y + ship.r > p.gapY){
+        endGame();
+        return;
+      }
+    }
+  }
+}
+
+function showThemeFlash(){
+  const el = document.getElementById('themeBanner');
+  el.textContent = '🌌 ' + currentTheme().name;
+  el.style.opacity = 1;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(()=>{ el.style.opacity = 0; }, 1400);
+}
+
+function render(){
+  ctx.save();
+  if(shakeMag > 0.05){
+    ctx.translate((Math.random()-0.5)*shakeMag, (Math.random()-0.5)*shakeMag);
+    shakeMag *= 0.88;
+  } else {
+    shakeMag = 0;
+  }
+  drawBackground();
+  pipes.forEach(drawPipe);
+  bonusCoins.forEach(drawBonusCoin);
+  drawGround();
+  drawShip(ctx, ship.x, ship.y, ship.r, currentSkin, ship.rot);
+  drawFx();
+  ctx.restore();
+}
+
+function loop(ts){
+  if(state !== 'playing') return;
+  if(lastTs === null) lastTs = ts;
+  let dt = ts - lastTs;
+  lastTs = ts;
+  dt = Math.max(1, Math.min(dt, 50)); // évite les gros sauts (ex: onglet en arrière-plan)
+  update(dt);
+  render();
+  animId = requestAnimationFrame(loop);
+}
+
+/* ===================== FLAP ===================== */
+function flap(){
+  if(state !== 'playing') return;
+  ship.vy = -8;
+  sfxFlap();
+  spawnThrust();
+}
+
+/* ===================== STATE TRANSITIONS ===================== */
+function showOnly(id){
+  ['loading','menu','shop','gameover'].forEach(s=>{
+    document.getElementById(s).classList.toggle('hidden', s!==id);
+  });
+  document.getElementById('hud').classList.toggle('hidden', id!=='');
+  document.getElementById('coinHud').classList.toggle('hidden', id!=='');
+}
+
+/* Vitrine du menu : fait défiler les 5 sphères (et leur musique) toutes les 10s,
+   pour montrer la variété du jeu dès l'écran d'accueil (effet "bande-annonce"). */
+let menuThemeTimer = null;
+function startMenuShowcase(){
+  stopMenuShowcase();
+  themeIdx = 0;
+  frame = 0;
+  drawBackground();
+  drawGround();
+  menuThemeTimer = setInterval(()=>{
+    if(state !== 'menu') return;
+    themeIdx++;
+    const idx = themeIdx % THEMES.length;
+    setMusicTheme(idx);
+    showThemeFlash();
+    drawBackground();
+    drawGround();
+  }, 10000);
+}
+function stopMenuShowcase(){
+  clearInterval(menuThemeTimer);
+  menuThemeTimer = null;
+}
+
+function goMenu(){
+  state = 'menu';
+  cancelAnimationFrame(animId);
+  showOnly('menu');
+  document.getElementById('bestVal').textContent = best;
+  document.getElementById('coinVal').textContent = coins;
+  renderPreview();
+  drawBackground(); // static bg behind menu
+  drawGround();
+  startMenuShowcase();
+}
+
+function goShop(){
+  state = 'shop';
+  stopMenuShowcase();
+  showOnly('shop');
+  document.getElementById('shopCoinVal').textContent = coins;
+  renderShopGrid();
+}
+
+function startGame(){
+  ensureAudio();
+  stopMenuShowcase();
+  resetGame();
+  setMusicTheme(0);
+  state = 'playing';
+  showOnly('');
+  document.getElementById('scoreLive').textContent = '0';
+  document.getElementById('coinLiveVal').textContent = '0';
+  animId = requestAnimationFrame(loop);
+}
+
+function endGame(){
+  state = 'gameover';
+  cancelAnimationFrame(animId);
+  sfxCrash();
+  spawnFx(ship.x, ship.y, 22, '#ff6ec7', {speed:3, speedVar:3, life:40, r:3});
+  spawnFx(ship.x, ship.y, 14, '#ffd447', {speed:2, speedVar:2, life:34, r:2});
+  shakeMag = 16;
+  render(); // fige une dernière image avec l'explosion, visible derrière l'overlay semi-transparent
+
+  coins += coinsThisRun;
+  const isNewBest = score > best;
+  if(isNewBest) best = score;
+  document.getElementById('goScore').textContent = score;
+  document.getElementById('goBest').textContent = best;
+  document.getElementById('goCoins').textContent = coinsThisRun;
+  document.getElementById('newBest').classList.toggle('hidden', !isNewBest);
+  saveProgress();
+  showOnly('gameover');
+}
+
+/* ===================== SHOP RENDER ===================== */
+function renderShopGrid(){
+  const grid = document.getElementById('skinGrid');
+  grid.innerHTML = '';
+  SKINS.forEach(skin=>{
+    const card = document.createElement('div');
+    card.className = 'skin-card';
+
+    const cv = document.createElement('canvas');
+    cv.className = 'skin-bg';
+    cv.width = 130; cv.height = 130;
+    card.appendChild(cv);
+
+    const fade = document.createElement('div');
+    fade.className = 'skin-fade';
+    card.appendChild(fade);
+
+    const nm = document.createElement('div');
+    nm.className='skin-name'; nm.textContent = skin.name;
+    card.appendChild(nm);
+
+    const isUnlocked = !!unlocked[skin.id];
+    const isSelected = currentSkin === skin.id;
+    const info = document.createElement('div');
+    info.className='skin-price';
+    info.textContent = isUnlocked ? (isSelected? '✅ Sélectionné' : 'Débloqué') : ('🪙 '+skin.price);
+    card.appendChild(info);
+
+    const btn = document.createElement('button');
+    btn.className='btn small';
+    btn.textContent = isUnlocked ? (isSelected? 'Équipé' : 'Choisir') : 'Acheter';
+    if(isSelected) btn.style.opacity=0.6;
+    btn.onclick = ()=>{
+      sfxClick();
+      if(isUnlocked){
+        if(!isSelected){ currentSkin = skin.id; renderShopGrid(); renderPreview(); saveProgress(); }
+      } else {
+        if(coins >= skin.price){
+          coins -= skin.price;
+          unlocked[skin.id] = true;
+          currentSkin = skin.id;
+          sfxBuy();
+          document.getElementById('shopCoinVal').textContent = coins;
+          renderShopGrid();
+          renderPreview();
+          saveProgress();
+        } else {
+          sfxDeny();
+        }
+      }
+    };
+    card.appendChild(btn);
+    grid.appendChild(card);
+
+    const bgctx = cv.getContext('2d');
+    drawShip(bgctx, 65, 65, 46, skin.id, 0);
+  });
+}
+
+/* ===================== INPUT ===================== */
+window.addEventListener('keydown', (e)=>{
+  if(e.code === 'Space'){
+    e.preventDefault();
+    if(state==='playing') flap();
+    else if(state==='menu'){ sfxClick(); startGame(); }
+    else if(state==='gameover'){ sfxClick(); startGame(); }
+  }
+});
+canvas.addEventListener('mousedown', ()=>{ if(state==='playing') flap(); });
+canvas.addEventListener('touchstart', (e)=>{ e.preventDefault(); ensureAudio(); if(state==='playing') flap(); else if(state==='menu'){ sfxClick(); startGame(); } }, {passive:false});
+
+/* Met en pause la boucle de jeu quand l'onglet/app passe en arrière-plan,
+   pour éviter un énorme saut de temps (et une mort injuste) au retour. */
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden){
+    if(state==='playing') cancelAnimationFrame(animId);
+  } else if(state==='playing'){
+    lastTs = null;
+    animId = requestAnimationFrame(loop);
+  }
+});
+
+/* Empêche le scroll/zoom/bounce de la page parente sur mobile (requis pour l'intégration Poki) */
+document.getElementById('frame').addEventListener('touchmove', (e)=>{ e.preventDefault(); }, {passive:false});
+document.addEventListener('gesturestart', (e)=>{ e.preventDefault(); });
+
+document.getElementById('playBtn').onclick = ()=>{ sfxClick(); startGame(); };
+document.getElementById('shopBtn').onclick = ()=>{ sfxClick(); goShop(); };
+document.getElementById('backBtn').onclick = ()=>{ sfxClick(); goMenu(); };
+document.getElementById('retryBtn').onclick = ()=>{ sfxClick(); startGame(); };
+document.getElementById('menuBtn').onclick = ()=>{ sfxClick(); goMenu(); };
+document.getElementById('muteBtn').onclick = (e)=>{
+  ensureAudio();
+  muted = !muted;
+  e.target.textContent = muted ? '🔇' : '🔊';
+  if(muted) stopMusic(); else startMusic();
+};
+
+/* ===================== LOADING SEQUENCE (démarre après clic sur la bannière) ===================== */
+let loadPct = 0;
+const loadFill = document.getElementById('loadFill');
+const loadTxt = document.getElementById('loadTxt');
+function beginLoadSequence(){
+  const loadInterval = setInterval(()=>{
+    loadPct += Math.random()*18 + 8;
+    if(loadPct >= 100){
+      loadPct = 100;
+      clearInterval(loadInterval);
+      loadFill.style.width = '100%';
+      loadTxt.textContent = 'Chargement... 100%';
+      setTimeout(()=>{
+        ensureAudio();
+        startMusic();
+        goMenu();
+      }, 250);
+      return;
+    }
+    loadFill.style.width = loadPct+'%';
+    loadTxt.textContent = 'Chargement... ' + Math.floor(loadPct) + '%';
+  }, 140);
+}
+
+/* premier rendu (fond animé derrière la bannière/l'écran de chargement) */
+themeIdx = 0; frame = 0; speed = 3;
+particles = [];
+for(let i=0;i<40;i++){ particles.push({x:Math.random()*W, y:Math.random()*H, r:Math.random()*2+0.5, s:Math.random()*0.5+0.2}); }
+
+/* La bannière est le vrai écran d'accueil : on clique dessus pour lancer le chargement.
+   Ça garantit aussi le "geste utilisateur" requis par les navigateurs pour activer l'audio. */
+const coverSplash = document.getElementById('coverSplash');
+function launchFromCover(){
+  ensureAudio();
+  coverSplash.classList.add('hidden');
+  beginLoadSequence();
+}
+coverSplash.addEventListener('click', launchFromCover);
+coverSplash.addEventListener('touchstart', (e)=>{ e.preventDefault(); launchFromCover(); }, {passive:false});
+</script>
+</body>
+</html>
